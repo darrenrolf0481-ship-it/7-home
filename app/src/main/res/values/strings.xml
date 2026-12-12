@@ -25,12 +25,16 @@
     <string name="camera_permission_body">Grant camera permission to start the live CameraX preview. Images are captured strictly in memory and never saved to storage.</string>
     <string name="camera_grant_permission_button">Grant Camera Permission</string>
     <string name="camera_open_preview_button">Open Camera Preview</string>
-    <string name="memory_viz_title">MEMORY MESH</string>
-    <string name="memory_viz_subtitle">CONSTELLATION GRAPH • TAG CLUSTERS</string>
+    <string name="memory_viz_title">NEURAL CORTEX</string>
+    <string name="memory_viz_subtitle">SYNAPTIC ENGRAM MAP • SPREADING ACTIVATION</string>
     <string name="memory_viz_back_desc">Return to Memory Vault</string>
-    <string name="memory_viz_reset_desc">Reset graph zoom and position</string>
-    <string name="memory_viz_open_button">Mesh View</string>
-    <string name="memory_viz_empty_title">No Memory Nodes to Visualize</string>
-    <string name="memory_viz_empty_body">Add memories with comma-separated tags in the Memory Vault to illuminate shared-tag connections and clusters here.</string>
+    <string name="memory_viz_reset_desc">Reset viewport zoom and position</string>
+    <string name="memory_viz_open_button">Neural Map</string>
+    <string name="memory_viz_empty_title">No Memory Engrams to Visualize</string>
+    <string name="memory_viz_empty_body">Add memories in the Memory Vault to map cortical regions, Hebbian synaptic pathways, and spreading recall waves here.</string>
     <string name="memory_viz_clear_filters">Clear Filters</string>
+    <string name="memory_viz_mode_neural">Neural</string>
+    <string name="memory_viz_mode_mesh">Mesh</string>
+    <string name="memory_viz_rem_replay">REM Replay</string>
+    <string name="memory_viz_fire_impulse_desc">Fire recall impulse from this memory</string>
 </resources>

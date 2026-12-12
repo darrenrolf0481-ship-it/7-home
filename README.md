@@ -71,6 +71,24 @@ Excluded by design: Firebase, Google Play Services, Retrofit, Accompanist, HTTP 
 
 ## Recent Changes
 
+### 2026-12-12 — Neurologically Modeled Memory Visualization (`Neural Cortex`)
+- **Files changed:**
+  - `app/src/main/java/com/seven/companion/ui/visualization/NeuroMemoryModel.kt` *(new)*
+  - `app/src/main/java/com/seven/companion/ui/visualization/NeuroCortexCanvas.kt` *(new)*
+  - `app/src/main/java/com/seven/companion/ui/visualization/MemoryMeshCanvas.kt` *(new)*
+  - `app/src/main/java/com/seven/companion/ui/screens/MemoryVisualizationScreen.kt`
+  - `app/src/main/res/values/strings.xml`
+  - `app/src/test/java/com/seven/companion/NeuroMemoryModelTest.kt` *(new)*
+  - `README.md`
+- **What changed:**
+  - Added a pure in-memory neurological memory model (`NeuroMemoryModel`) that classifies local Room memories into 4 cortical/limbic regions (**Prefrontal Cortex**, **Hippocampus**, **Amygdala**, and **Neocortex**), computes Ebbinghaus retention decay + Long-Term Potentiation (LTP) consolidation stages (`LABILE TRACE`, `CONSOLIDATING`, `LTP CONSOLIDATED`), wires Hebbian synaptic axons across shared tags, associative lexical terms, and 6-hour temporal co-encoding windows, and runs a 2-hop Collins-Loftus spreading activation cascade when any neuron is stimulated.
+  - Added `NeuroCortexCanvas` rendering a stylized translucent lateral cortex silhouette, regional neural fields, curved Bézier white-matter axons with live traveling action-potential spikes, organic branching dendritic somas, and an interactive **REM Replay** theta-wave consolidation sweep from the Hippocampus.
+  - Upgraded `MemoryVisualizationScreen` with a **Neural | Mesh** mode switcher (preserving the classic constellation mesh in `MemoryMeshCanvas`), regional filter chips, a **Neural Engram Inspector** with **Fire Impulse** stimulation and LTP pinning, and a collapsible **Cortical Regions | Tag Clusters** panel.
+  - Added unit tests in `NeuroMemoryModelTest.kt`.
+- **Permissions added/removed:** none.
+- **Dependencies added/removed:** none.
+- **Security, network, storage, or logging changes:** none (strictly in-memory visualization over existing local Room memories; zero network calls, zero disk writes, zero logging of memory contents).
+
 ### 2026-12-12 — Avatar Polish & Customizer Swatches (`grok-workspace` visual port)
 - **Files changed (cosmetic only):**
   - `app/src/main/java/com/seven/companion/ui/avatar/ChatAvatarCanvas.kt`
