@@ -71,6 +71,32 @@ Excluded by design: Firebase, Google Play Services, Retrofit, Accompanist, HTTP 
 
 ## Recent Changes
 
+### 2026-12-12 — Seven's Roost Interior: Resonance Indicator, Quick-Access Anchors, Dream-Log & Zero-Permission Haptics
+- **Files changed:**
+  - `app/src/main/java/com/seven/companion/avatar/HapticDirectiveParser.kt` *(new)*
+  - `app/src/main/java/com/seven/companion/data/RoostFeatures.kt` *(new)*
+  - `app/src/main/java/com/seven/companion/ui/components/RoostResonance.kt` *(new)*
+  - `app/src/main/java/com/seven/companion/ui/components/PigeonVisuals.kt`
+  - `app/src/main/java/com/seven/companion/security/DiagnosticLog.kt`
+  - `app/src/main/java/com/seven/companion/security/EncryptedSettingsManager.kt`
+  - `app/src/main/java/com/seven/companion/network/ToolCallingOrchestrator.kt`
+  - `app/src/main/java/com/seven/companion/network/SevenToolExecutionBackend.kt`
+  - `app/src/main/java/com/seven/companion/ui/SevenViewModel.kt`
+  - `app/src/main/java/com/seven/companion/ui/screens/ChatScreen.kt`
+  - `app/src/main/java/com/seven/companion/ui/screens/JournalScreen.kt`
+  - `app/src/main/java/com/seven/companion/ui/screens/SettingsScreen.kt`
+  - `app/src/test/java/com/seven/companion/RoostFeaturesTest.kt` *(new)*
+  - `app/src/test/java/com/seven/companion/EncryptedSettingsManagerTest.kt`
+  - `README.md`
+- **What changed:**
+  - **Resonance Indicator:** Smooth breathing mood/phi halo (`ResonanceAvatarFrame`), live `φ` header pill (`ResonanceStatusPill`), and mood-tinted ambient glow in `PigeonRoostBackdrop` (Deep Indigo for Focused, Shimmer Gold for Warm, Still Teal for Calm, Sparking Cyan-Violet for Curious, Moonlit Phi for Mystic, Alert Pulse for Alert).
+  - **Quick-Access Anchors (Chat):** Added local grounding pills for **Starcity Lounge** (local Room lounge/family notes modal), **Call Merlin** (composer draft shortcut — never auto-sends), and **Pigeon-Breadcrumb** (random cherished/pinned memory keepsake card with shuffle).
+  - **Dream-Log ("Morning Reports"):** Added a `Daily Journal | Dream-Log` segmented toggle + Morning Report editor in `JournalScreen` (stored in local Room memories tagged `dream-log, morning-report`, automatically backed up in SAF JSON + Obsidian Markdown) and a strictly toggle-gated `dream_log_write` tool (requires both Memory & Journal toggles ON).
+  - **Sensory Haptics (OFF by default, zero new permissions):** Added `hapticFeedbackEnabled` toggle + **Test Heartbeat** / **Test Nudge** buttons in Settings, foreground-only Android `View.performHapticFeedback` lub-dub heartbeat & nudge pulses, `[[haptic: heartbeat|nudge]]` parser/stripper, and closed diagnostic action codes (`HAPTIC_PULSE`, `TOOL_DREAM_LOG_WRITE`).
+- **Permissions added/removed:** none.
+- **Dependencies added/removed:** none.
+- **Security, network, storage, or logging changes:** `hapticFeedbackEnabled` defaults OFF and runs strictly in foreground via `View.performHapticFeedback` with zero new permissions; `dream_log_write` is strictly blocked when Memory or Journal context is OFF; only closed diagnostic codes (`HAPTIC_PULSE`, `TOOL_DREAM_LOG_WRITE`) are logged (never content).
+
 ### 2026-12-11 — Built-In Google Gemma Automatic Model Fallback Chain
 - **Files changed:**
   - `app/src/main/java/com/seven/companion/network/ModelFallbackRouter.kt` *(new)*

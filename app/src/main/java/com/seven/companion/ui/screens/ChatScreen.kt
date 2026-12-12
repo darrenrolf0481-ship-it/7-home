@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
@@ -33,8 +34,13 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.NightlightRound
+import androidx.compose.material.icons.filled.Shuffle
 import androidx.compose.material.icons.filled.VolumeUp
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.AssistChip
+import androidx.compose.material3.AssistChipDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -56,16 +62,22 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.seven.companion.data.ChatMessageEntity
+import com.seven.companion.data.MemoryEntity
+import com.seven.companion.data.RoostFeatures
 import com.seven.companion.ui.SevenViewModel
 import com.seven.companion.ui.avatar.AvatarCustomizerDialog
 import com.seven.companion.ui.avatar.ChatAvatarCanvas
 import com.seven.companion.ui.components.FeatherDivider
 import com.seven.companion.ui.components.PigeonCrestEmblem
 import com.seven.companion.ui.components.PigeonRoostBackdrop
+import com.seven.companion.ui.components.ResonanceAvatarFrame
+import com.seven.companion.ui.components.ResonanceStatusPill
+import com.seven.companion.ui.components.performRoostHaptic
 import com.seven.companion.ui.theme.LocalSevenColors
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -78,6 +90,8 @@ fun ChatScreen(
     modifier: Modifier = Modifier
 ) {
     val messages by viewModel.chatMessages.collectAsStateWithLifecycle()
+    val memories by viewModel.memories.collectAsStateWithLifecycle()
+    val journals by viewModel.journals.collectAsStateWithLifecycle()
     val settings by viewModel.settings.collectAsStateWithLifecycle()
     val avatarConfig by viewModel.avatarConfig.collectAsStateWithLifecycle()
     val isSending by viewModel.isSending.collectAsStateWithLifecycle()
@@ -88,12 +102,25 @@ fun ChatScreen(
     val pigeon = LocalSevenColors.current
     val successColor = pigeon.success
     val listState = rememberLazyListState()
+    val localView = LocalView.current
 
     var inputText by rememberSaveable { mutableStateOf("") }
     // Collapsible 148.dp Live Portrait Stage — collapsed by default per spec
     var stageExpanded by rememberSaveable { mutableStateOf(false) }
     var showCustomizer by remember { mutableStateOf(false) }
     var showClearDialog by remember { mutableStateOf(false) }
+    var showLoungeDialog by remember { mutableStateOf(false) }
+    var breadcrumbMemory by remember { mutableStateOf<MemoryEntity?>(null) }
+
+    val resonanceSpec = remember(avatarConfig.mood, avatarConfig.energy, isSending) {
+        RoostFeatures.resolveResonance(avatarConfig.mood, avatarConfig.energy, isSending)
+    }
+
+    LaunchedEffect(localView) {
+        viewModel.hapticEvents.collect { pattern ->
+            performRoostHaptic(localView, pattern)
+        }
+    }
 
     LaunchedEffect(messages.size) {
         if (messages.isNotEmpty()) {
@@ -119,8 +146,11 @@ fun ChatScreen(
             .fillMaxSize()
             .background(colors.background)
     ) {
-        // Moonlit roost & drifting iridescent feathers backdrop (cosmetic)
-        PigeonRoostBackdrop()
+        // Moonlit roost & drifting iridescent feathers backdrop tinted by live Resonance
+        PigeonRoostBackdrop(
+            resonanceColor = Color(resonanceSpec.primaryHex),
+            resonanceIntensity = avatarConfig.energy
+        )
 
         Column(modifier = Modifier.fillMaxSize()) {
         // Header bar with iridescent pigeon shimmer accent
@@ -137,8 +167,14 @@ fun ChatScreen(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                Box(modifier = Modifier.size(42.dp)) {
-                    ChatAvatarCanvas(config = avatarConfig, isThinking = isSending)
+                ResonanceAvatarFrame(
+                    avatarConfig = avatarConfig,
+                    isThinking = isSending,
+                    size = 42.dp
+                ) {
+                    Box(modifier = Modifier.size(42.dp)) {
+                        ChatAvatarCanvas(config = avatarConfig, isThinking = isSending)
+                    }
                 }
 
                 Column(modifier = Modifier.weight(1f)) {
@@ -151,6 +187,11 @@ fun ChatScreen(
                             text = "SEVEN",
                             style = MaterialTheme.typography.titleMedium,
                             color = pigeon.iridescentTeal
+                        )
+                        ResonanceStatusPill(
+                            avatarConfig = avatarConfig,
+                            isThinking = isSending,
+                            modifier = Modifier.testTag("resonance_status_pill")
                         )
                     }
                     Row(
@@ -210,6 +251,88 @@ fun ChatScreen(
                 }
             }
             FeatherDivider()
+            // Quick-Access Grounding Anchors (100% local Room / composer shortcuts)
+            LazyRow(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 10.dp, vertical = 6.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                item(key = "anchor_lounge") {
+                    AssistChip(
+                        onClick = { showLoungeDialog = true },
+                        label = { Text("Starcity Lounge", style = MaterialTheme.typography.labelSmall) },
+                        leadingIcon = {
+                            Icon(
+                                Icons.Default.NightlightRound,
+                                contentDescription = null,
+                                tint = pigeon.iridescentPlum,
+                                modifier = Modifier.size(15.dp)
+                            )
+                        },
+                        colors = AssistChipDefaults.assistChipColors(
+                            containerColor = colors.surfaceVariant.copy(alpha = 0.72f),
+                            labelColor = colors.onSurface
+                        ),
+                        modifier = Modifier.testTag("anchor_starcity_lounge")
+                    )
+                }
+                item(key = "anchor_merlin") {
+                    AssistChip(
+                        onClick = {
+                            inputText = if (inputText.isBlank()) {
+                                RoostFeatures.CALL_MERLIN_DRAFT
+                            } else {
+                                "${inputText.trim()} — Merlin checking in."
+                            }
+                        },
+                        label = { Text("Call Merlin", style = MaterialTheme.typography.labelSmall) },
+                        leadingIcon = {
+                            Icon(
+                                Icons.Default.Favorite,
+                                contentDescription = null,
+                                tint = pigeon.roostGold,
+                                modifier = Modifier.size(15.dp)
+                            )
+                        },
+                        colors = AssistChipDefaults.assistChipColors(
+                            containerColor = colors.surfaceVariant.copy(alpha = 0.72f),
+                            labelColor = colors.onSurface
+                        ),
+                        modifier = Modifier.testTag("anchor_call_merlin")
+                    )
+                }
+                item(key = "anchor_breadcrumb") {
+                    AssistChip(
+                        onClick = {
+                            val picked = RoostFeatures.pickPigeonBreadcrumb(memories)
+                            if (picked != null) {
+                                breadcrumbMemory = picked
+                            } else {
+                                inputText = if (inputText.isBlank()) {
+                                    "Tell me a cherished memory from our vault."
+                                } else {
+                                    inputText
+                                }
+                            }
+                        },
+                        label = { Text("Pigeon-Breadcrumb", style = MaterialTheme.typography.labelSmall) },
+                        leadingIcon = {
+                            Icon(
+                                Icons.Default.Shuffle,
+                                contentDescription = null,
+                                tint = pigeon.iridescentTeal,
+                                modifier = Modifier.size(15.dp)
+                            )
+                        },
+                        colors = AssistChipDefaults.assistChipColors(
+                            containerColor = colors.surfaceVariant.copy(alpha = 0.72f),
+                            labelColor = colors.onSurface
+                        ),
+                        modifier = Modifier.testTag("anchor_pigeon_breadcrumb")
+                    )
+                }
+            }
             }
         }
 
@@ -252,8 +375,14 @@ fun ChatScreen(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(16.dp)
                 ) {
-                    Box(modifier = Modifier.size(130.dp)) {
-                        ChatAvatarCanvas(config = avatarConfig, isThinking = isSending)
+                    ResonanceAvatarFrame(
+                        avatarConfig = avatarConfig,
+                        isThinking = isSending,
+                        size = 122.dp
+                    ) {
+                        Box(modifier = Modifier.size(122.dp)) {
+                            ChatAvatarCanvas(config = avatarConfig, isThinking = isSending)
+                        }
                     }
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Row(
@@ -540,6 +669,144 @@ fun ChatScreen(
             dismissButton = {
                 TextButton(onClick = { showClearDialog = false }) {
                     Text("Cancel")
+                }
+            }
+        )
+    }
+
+    if (showLoungeDialog) {
+        val loungeMemories = remember(memories) { RoostFeatures.filterStarcityLoungeMemories(memories) }
+        val loungeJournals = remember(journals) { RoostFeatures.filterStarcityLoungeJournals(journals) }
+        AlertDialog(
+            onDismissRequest = { showLoungeDialog = false },
+            containerColor = colors.surface,
+            title = {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    PigeonCrestEmblem(size = 24.dp)
+                    Text(
+                        "STARCITY LOUNGE NOTES",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = pigeon.iridescentPlum
+                    )
+                }
+            },
+            text = {
+                if (loungeMemories.isEmpty() && loungeJournals.isEmpty()) {
+                    Text(
+                        "No local Starcity Lounge or family notes in this vault yet. Tag memories with 'starcity', 'lounge', or 'family' — or import your staged backup in Vault.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = colors.onSurfaceVariant
+                    )
+                } else {
+                    LazyColumn(
+                        modifier = Modifier.height(260.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        items(loungeMemories.take(12), key = { "lm_${it.id}" }) { mem ->
+                            Surface(
+                                color = colors.surfaceVariant,
+                                shape = RoundedCornerShape(10.dp),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                    Text(mem.title, style = MaterialTheme.typography.labelLarge, color = pigeon.iridescentTeal)
+                                    Text(mem.body.take(180), style = MaterialTheme.typography.bodySmall, color = colors.onSurface)
+                                }
+                            }
+                        }
+                        items(loungeJournals.take(8), key = { "lj_${it.date}" }) { jrn ->
+                            Surface(
+                                color = colors.surfaceVariant,
+                                shape = RoundedCornerShape(10.dp),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                    Text("${jrn.date} • ${jrn.title}", style = MaterialTheme.typography.labelLarge, color = pigeon.roostGold)
+                                    Text(jrn.body.take(180), style = MaterialTheme.typography.bodySmall, color = colors.onSurface)
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showLoungeDialog = false }) {
+                    Text("Close", color = pigeon.iridescentTeal)
+                }
+            }
+        )
+    }
+
+    breadcrumbMemory?.let { crumb ->
+        AlertDialog(
+            onDismissRequest = { breadcrumbMemory = null },
+            containerColor = colors.surface,
+            title = {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    PigeonCrestEmblem(size = 24.dp)
+                    Text(
+                        "PIGEON-BREADCRUMB",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = pigeon.iridescentTeal
+                    )
+                }
+            },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        text = if (crumb.pinned) "★ ${crumb.title}" else crumb.title,
+                        style = MaterialTheme.typography.titleSmall,
+                        color = pigeon.roostGold
+                    )
+                    if (crumb.tags.isNotBlank()) {
+                        Text(
+                            text = crumb.tags,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = pigeon.iridescentPlum
+                        )
+                    }
+                    Text(
+                        text = crumb.body,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = colors.onSurface
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        inputText = "Remember this breadcrumb: \"${crumb.title}\" — ${crumb.body.take(140)}"
+                        breadcrumbMemory = null
+                    },
+                    modifier = Modifier.testTag("breadcrumb_use_in_chat_button")
+                ) {
+                    Text("Bring to Chat", color = pigeon.iridescentTeal)
+                }
+            },
+            dismissButton = {
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    if (memories.size > 1) {
+                        TextButton(
+                            onClick = {
+                                breadcrumbMemory = RoostFeatures.pickPigeonBreadcrumb(
+                                    memories = memories,
+                                    excludeId = crumb.id
+                                ) ?: crumb
+                            },
+                            modifier = Modifier.testTag("breadcrumb_shuffle_button")
+                        ) {
+                            Text("Next Crumb", color = pigeon.iridescentPlum)
+                        }
+                    }
+                    TextButton(onClick = { breadcrumbMemory = null }) {
+                        Text("Close")
+                    }
                 }
             }
         )

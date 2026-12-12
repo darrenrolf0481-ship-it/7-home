@@ -18,9 +18,11 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.NightlightRound
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -42,12 +44,17 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.seven.companion.data.JournalEntity
+import com.seven.companion.data.MemoryEntity
+import com.seven.companion.data.RoostFeatures
 import com.seven.companion.ui.SevenViewModel
 import com.seven.companion.ui.components.FeatherDivider
 import com.seven.companion.ui.components.PigeonCrestEmblem
 import com.seven.companion.ui.components.PigeonRoostBackdrop
 import com.seven.companion.ui.theme.LocalSevenColors
+import java.text.SimpleDateFormat
 import java.time.LocalDate
+import java.util.Date
+import java.util.Locale
 
 @Composable
 fun JournalScreen(
@@ -55,12 +62,31 @@ fun JournalScreen(
     modifier: Modifier = Modifier
 ) {
     val journals by viewModel.journals.collectAsStateWithLifecycle()
+    val memories by viewModel.memories.collectAsStateWithLifecycle()
     val colors = MaterialTheme.colorScheme
+    val pigeon = LocalSevenColors.current
 
     var searchQuery by rememberSaveable { mutableStateOf("") }
+    var showDreamLogTab by rememberSaveable { mutableStateOf(false) }
     var editingJournal by remember { mutableStateOf<JournalEntity?>(null) }
     var showCreateDialog by remember { mutableStateOf(false) }
+    var showCreateDreamDialog by remember { mutableStateOf(false) }
     var deletingJournal by remember { mutableStateOf<JournalEntity?>(null) }
+    var deletingDream by remember { mutableStateOf<MemoryEntity?>(null) }
+
+    val dreamLogs by remember(memories, searchQuery) {
+        derivedStateOf {
+            val q = searchQuery.trim()
+            memories
+                .filter { RoostFeatures.isDreamLogMemory(it) }
+                .filter {
+                    q.isEmpty() ||
+                        it.title.contains(q, ignoreCase = true) ||
+                        it.body.contains(q, ignoreCase = true) ||
+                        it.tags.contains(q, ignoreCase = true)
+                }
+        }
+    }
 
     val filtered by remember(journals, searchQuery) {
         derivedStateOf {
@@ -100,18 +126,52 @@ fun JournalScreen(
                             horizontalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
                             PigeonCrestEmblem(size = 28.dp)
-                            Text("DAILY JOURNAL", style = MaterialTheme.typography.titleMedium, color = LocalSevenColors.current.roostGold)
+                            Text(
+                                if (showDreamLogTab) "DREAM-LOG • MORNING REPORTS" else "DAILY JOURNAL",
+                                style = MaterialTheme.typography.titleMedium,
+                                color = if (showDreamLogTab) pigeon.iridescentPlum else pigeon.roostGold
+                            )
                         }
                         Text(
-                            "${journals.size} ENTRIES • SAF SYNCED",
+                            if (showDreamLogTab) "${dreamLogs.size} REPORTS • SAF SYNCED"
+                            else "${journals.size} ENTRIES • SAF SYNCED",
                             style = MaterialTheme.typography.labelSmall,
-                            color = LocalSevenColors.current.iridescentTeal
+                            color = pigeon.iridescentTeal
+                        )
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        FilterChip(
+                            selected = !showDreamLogTab,
+                            onClick = { showDreamLogTab = false },
+                            label = { Text("Daily Journal (${journals.size})") },
+                            modifier = Modifier.testTag("journal_tab_daily")
+                        )
+                        FilterChip(
+                            selected = showDreamLogTab,
+                            onClick = { showDreamLogTab = true },
+                            leadingIcon = {
+                                Icon(
+                                    Icons.Default.NightlightRound,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                            },
+                            label = { Text("Dream-Log (${dreamLogs.size})") },
+                            modifier = Modifier.testTag("journal_tab_dream_log")
                         )
                     }
                     OutlinedTextField(
                         value = searchQuery,
                         onValueChange = { searchQuery = it },
-                        placeholder = { Text("Search YYYY-MM-DD, title, or entry...") },
+                        placeholder = {
+                            Text(
+                                if (showDreamLogTab) "Search morning reports & overnight syntheses..."
+                                else "Search YYYY-MM-DD, title, or entry..."
+                            )
+                        },
                         leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
                         singleLine = true,
                         modifier = Modifier
@@ -128,44 +188,107 @@ fun JournalScreen(
                 contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 12.dp, bottom = 84.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                if (filtered.isEmpty()) {
-                    item {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(top = 48.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text(
-                                text = "No daily journal entries yet. Tap + to write today's entry.",
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = colors.onSurfaceVariant
+                if (showDreamLogTab) {
+                    if (dreamLogs.isEmpty()) {
+                        item {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(top = 48.dp, start = 16.dp, end = 16.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    text = "No Dream-Log morning reports yet. Tap + to record overnight synthesis notes, or let Seven write one when Memory & Journal context are ON.",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = colors.onSurfaceVariant
+                                )
+                            }
+                        }
+                    } else {
+                        items(dreamLogs, key = { "dream_${it.id}" }) { report ->
+                            DreamLogCard(
+                                report = report,
+                                onDelete = { deletingDream = report }
                             )
                         }
                     }
                 } else {
-                    items(filtered, key = { it.date }) { entry ->
-                        JournalCard(
-                            entry = entry,
-                            onEdit = { editingJournal = entry },
-                            onDelete = { deletingJournal = entry }
-                        )
+                    if (filtered.isEmpty()) {
+                        item {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(top = 48.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    text = "No daily journal entries yet. Tap + to write today's entry.",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = colors.onSurfaceVariant
+                                )
+                            }
+                        }
+                    } else {
+                        items(filtered, key = { it.date }) { entry ->
+                            JournalCard(
+                                entry = entry,
+                                onEdit = { editingJournal = entry },
+                                onDelete = { deletingJournal = entry }
+                            )
+                        }
                     }
                 }
             }
         }
 
         FloatingActionButton(
-            onClick = { showCreateDialog = true },
-            containerColor = colors.tertiary,
+            onClick = {
+                if (showDreamLogTab) showCreateDreamDialog = true else showCreateDialog = true
+            },
+            containerColor = if (showDreamLogTab) pigeon.iridescentPlum else colors.tertiary,
             contentColor = colors.onTertiary,
             modifier = Modifier
                 .align(Alignment.BottomEnd)
                 .padding(16.dp)
                 .testTag("add_journal_fab")
         ) {
-            Icon(Icons.Default.Add, contentDescription = "Create daily journal entry")
+            Icon(
+                Icons.Default.Add,
+                contentDescription = if (showDreamLogTab) "Create Dream-Log morning report" else "Create daily journal entry"
+            )
         }
+    }
+
+    if (showCreateDreamDialog) {
+        DreamLogEditorDialog(
+            onSave = { title, body ->
+                viewModel.saveDreamLog(title, body)
+                showCreateDreamDialog = false
+            },
+            onDismiss = { showCreateDreamDialog = false }
+        )
+    }
+
+    deletingDream?.let { report ->
+        AlertDialog(
+            onDismissRequest = { deletingDream = null },
+            containerColor = colors.surface,
+            title = { Text("Delete Dream-Log Report?", style = MaterialTheme.typography.titleMedium) },
+            text = { Text("Remove '${report.title}' from your local Dream-Log?") },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        viewModel.deleteMemory(report.id)
+                        deletingDream = null
+                    }
+                ) {
+                    Text("Delete", color = colors.error)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { deletingDream = null }) { Text("Cancel") }
+            }
+        )
     }
 
     if (showCreateDialog) {
@@ -319,6 +442,106 @@ private fun JournalEditorDialog(
                 modifier = Modifier.testTag("journal_save_button")
             ) {
                 Text("Save")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text("Cancel") }
+        }
+    )
+}
+
+@Composable
+private fun DreamLogCard(
+    report: MemoryEntity,
+    onDelete: () -> Unit
+) {
+    val colors = MaterialTheme.colorScheme
+    val pigeon = LocalSevenColors.current
+    val dateFormatter = remember { SimpleDateFormat("MMM d, yyyy • HH:mm", Locale.US) }
+    val timeLabel = remember(report.updatedAt) { dateFormatter.format(Date(report.updatedAt)) }
+
+    Surface(
+        color = colors.surface,
+        shape = RoundedCornerShape(14.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .border(1.dp, pigeon.iridescentPlum.copy(alpha = 0.45f), RoundedCornerShape(14.dp))
+    ) {
+        Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(
+                    Icons.Default.NightlightRound,
+                    contentDescription = null,
+                    tint = pigeon.iridescentPlum,
+                    modifier = Modifier.size(18.dp)
+                )
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(start = 8.dp)
+                ) {
+                    Text(timeLabel, style = MaterialTheme.typography.labelSmall, color = pigeon.roostGold)
+                    Text(report.title, style = MaterialTheme.typography.titleSmall, color = pigeon.iridescentTeal)
+                }
+                IconButton(onClick = onDelete, modifier = Modifier.size(34.dp)) {
+                    Icon(Icons.Default.Delete, contentDescription = "Delete dream report", tint = colors.error, modifier = Modifier.size(18.dp))
+                }
+            }
+            Text(report.body, style = MaterialTheme.typography.bodyMedium, color = colors.onSurface)
+        }
+    }
+}
+
+@Composable
+private fun DreamLogEditorDialog(
+    onSave: (title: String, body: String) -> Unit,
+    onDismiss: () -> Unit
+) {
+    val colors = MaterialTheme.colorScheme
+    val pigeon = LocalSevenColors.current
+    val today = remember { LocalDate.now().toString() }
+    var title by remember { mutableStateOf("Morning Report • $today") }
+    var body by remember { mutableStateOf("") }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = colors.surface,
+        title = {
+            Text(
+                "NEW DREAM-LOG REPORT",
+                style = MaterialTheme.typography.titleMedium,
+                color = pigeon.iridescentPlum
+            )
+        },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                OutlinedTextField(
+                    value = title,
+                    onValueChange = { title = it },
+                    label = { Text("Morning Report Title") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth().testTag("dream_log_title_input")
+                )
+                OutlinedTextField(
+                    value = body,
+                    onValueChange = { body = it },
+                    label = { Text("Overnight Synthesis / Dream Notes") },
+                    minLines = 4,
+                    maxLines = 8,
+                    modifier = Modifier.fillMaxWidth().testTag("dream_log_body_input")
+                )
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = { onSave(title, body) },
+                enabled = body.isNotBlank(),
+                modifier = Modifier.testTag("dream_log_save_button")
+            ) {
+                Text("Save Report")
             }
         },
         dismissButton = {

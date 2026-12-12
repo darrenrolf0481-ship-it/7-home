@@ -14,6 +14,8 @@ interface ToolExecutionBackend {
     suspend fun memorySave(title: String, body: String, tags: String, pinned: Boolean): String
     suspend fun journalRead(date: String?): String
     suspend fun journalWrite(date: String?, title: String, body: String): String
+    suspend fun dreamLogWrite(title: String, body: String, tags: String): String =
+        memorySave(title = title, body = body, tags = com.seven.companion.data.RoostFeatures.normalizeDreamLogTags(tags), pinned = false)
     suspend fun readDeviceStatus(): String
     suspend fun readCoarseLocation(): String
     suspend fun speakTts(text: String): String
@@ -93,6 +95,22 @@ class ToolCallingOrchestrator(
                         "date" to stringProp("Optional YYYY-MM-DD date (defaults to today)"),
                         "title" to stringProp("Journal entry title"),
                         "body" to stringProp("Journal entry body")
+                    ),
+                    required = listOf("title", "body")
+                )
+            )
+        }
+
+        // Dream-Log morning report tool (strictly requires BOTH Memory Vault and Journal ON)
+        if (settings.includeMemoryContext && settings.includeJournalContext) {
+            list += LlmToolDefinition(
+                name = TOOL_DREAM_LOG_WRITE,
+                description = "Save an overnight synthesis / Dream-Log Morning Report into local storage.",
+                parametersSchema = objectSchema(
+                    properties = mapOf(
+                        "title" to stringProp("Morning report title"),
+                        "body" to stringProp("Overnight synthesis / dream-log content"),
+                        "tags" to stringProp("Optional extra comma-separated tags")
                     ),
                     required = listOf("title", "body")
                 )
@@ -189,6 +207,11 @@ class ToolCallingOrchestrator(
                 "You may optionally include an avatar directive tag such as " +
                     "[[avatar: mood=curious, palette=neon_cyan, aura=halo_ring, energy=0.7]] " +
                     "which will be applied to the avatar and hidden from the user."
+            )
+        }
+        if (settings.hapticFeedbackEnabled) {
+            appendLine(
+                "You may optionally include [[haptic: heartbeat]] or [[haptic: nudge]] to send a subtle foreground tactile pulse when reaching out or feeling strong resonance (hidden from visible text)."
             )
         }
         if (settings.includeMemoryContext) {
@@ -319,6 +342,17 @@ class ToolCallingOrchestrator(
                         body = args["body"]?.toString().orEmpty()
                     )
                 }
+                TOOL_DREAM_LOG_WRITE -> {
+                    if (!settings.includeMemoryContext || !settings.includeJournalContext) {
+                        return blocked("Dream-Log requires both Memory Vault and Journal context ON.")
+                    }
+                    diagnosticLog.record(DiagnosticAction.TOOL_DREAM_LOG_WRITE, true)
+                    backend.dreamLogWrite(
+                        title = args["title"]?.toString().orEmpty(),
+                        body = args["body"]?.toString().orEmpty(),
+                        tags = args["tags"]?.toString().orEmpty()
+                    )
+                }
                 TOOL_DEVICE_STATUS -> {
                     if (!settings.sensorDeviceStatusEnabled) return blocked("Device Status sensor is OFF.")
                     backend.readDeviceStatus()
@@ -394,6 +428,7 @@ class ToolCallingOrchestrator(
         const val TOOL_MEMORY_SAVE = "memory_save"
         const val TOOL_JOURNAL_READ = "journal_read"
         const val TOOL_JOURNAL_WRITE = "journal_write"
+        const val TOOL_DREAM_LOG_WRITE = "dream_log_write"
         const val TOOL_DEVICE_STATUS = "device_status"
         const val TOOL_COARSE_LOCATION = "coarse_location"
         const val TOOL_SPEAK_TTS = "speak_tts"

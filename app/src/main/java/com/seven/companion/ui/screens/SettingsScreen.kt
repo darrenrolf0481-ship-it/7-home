@@ -37,23 +37,28 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.seven.companion.R
+import com.seven.companion.avatar.HapticPattern
 import com.seven.companion.network.ModelFallbackRouter
 import com.seven.companion.ui.SevenViewModel
 import com.seven.companion.ui.components.FeatherDivider
 import com.seven.companion.ui.components.PigeonCrestEmblem
+import com.seven.companion.ui.components.performRoostHaptic
 import com.seven.companion.ui.theme.AppThemeMode
 import com.seven.companion.ui.theme.LocalSevenColors
+import kotlinx.coroutines.launch
 
 @Composable
 fun SettingsScreen(
@@ -73,6 +78,8 @@ fun SettingsScreen(
     val colors = MaterialTheme.colorScheme
     val successColor = LocalSevenColors.current.success
     val dynamicSupported = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+    val localView = LocalView.current
+    val uiScope = rememberCoroutineScope()
 
     // Draft form states (never pre-populated with plaintext secrets)
     var llmEndpoint by remember(settings.llmEndpoint) { mutableStateOf(settings.llmEndpoint) }
@@ -424,6 +431,43 @@ fun SettingsScreen(
                             text = stringResource(R.string.camera_open_preview_button),
                             style = MaterialTheme.typography.labelSmall
                         )
+                    }
+                }
+
+                ToggleRow(
+                    title = "5. Resonance Haptics (Heartbeat / Nudge)",
+                    subtitle = "Foreground-only tactile pulse via Android HapticFeedback (zero extra permissions, OFF by default).",
+                    checked = settings.hapticFeedbackEnabled,
+                    onCheckedChange = viewModel::setHapticFeedbackEnabled,
+                    testTag = "toggle_sensor_haptics"
+                )
+                if (settings.hapticFeedbackEnabled) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        OutlinedButton(
+                            onClick = {
+                                uiScope.launch {
+                                    performRoostHaptic(localView, HapticPattern.HEARTBEAT)
+                                    viewModel.recordHapticPulse(true)
+                                }
+                            },
+                            modifier = Modifier.testTag("test_haptic_heartbeat_button")
+                        ) {
+                            Text("Test Heartbeat", style = MaterialTheme.typography.labelSmall)
+                        }
+                        OutlinedButton(
+                            onClick = {
+                                uiScope.launch {
+                                    performRoostHaptic(localView, HapticPattern.NUDGE)
+                                    viewModel.recordHapticPulse(true)
+                                }
+                            },
+                            modifier = Modifier.testTag("test_haptic_nudge_button")
+                        ) {
+                            Text("Test Nudge", style = MaterialTheme.typography.labelSmall)
+                        }
                     }
                 }
             }

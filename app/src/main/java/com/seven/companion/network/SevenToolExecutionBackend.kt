@@ -1,5 +1,6 @@
 package com.seven.companion.network
 
+import com.seven.companion.data.RoostFeatures
 import com.seven.companion.data.SevenRepository
 import com.seven.companion.sensors.PhoneSensorsManager
 import java.time.LocalDate
@@ -61,6 +62,16 @@ class SevenToolExecutionBackend(
             ?: LocalDate.now().toString()
         val saved = repository.saveJournal(date = targetDate, title = title, body = body)
         return "Saved journal entry for ${saved.date} ('${saved.title}')."
+    }
+
+    override suspend fun dreamLogWrite(title: String, body: String, tags: String): String {
+        val saved = repository.saveMemory(
+            title = title.ifBlank { "Morning Report • ${LocalDate.now()}" },
+            body = body,
+            tags = RoostFeatures.normalizeDreamLogTags(tags),
+            pinned = false
+        )
+        return "Saved Dream-Log morning report '${saved.title}' (id=${saved.id.take(8)})."
     }
 
     override suspend fun readDeviceStatus(): String =

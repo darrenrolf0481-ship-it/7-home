@@ -1,5 +1,6 @@
 package com.seven.companion.ui.components
 
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
@@ -208,6 +209,8 @@ fun PigeonCrestEmblem(
 @Composable
 fun PigeonRoostBackdrop(
     modifier: Modifier = Modifier,
+    resonanceColor: Color? = null,
+    resonanceIntensity: Float = 0.55f,
 ) {
     val pigeon = LocalSevenColors.current
     val transition = rememberInfiniteTransition(label = "roost_backdrop")
@@ -233,31 +236,39 @@ fun PigeonRoostBackdrop(
     val teal = pigeon.iridescentTeal
     val plum = pigeon.iridescentPlum
     val gold = pigeon.roostGold
+    val animatedResonance by animateColorAsState(
+        targetValue = resonanceColor ?: plum,
+        animationSpec = tween(durationMillis = 750),
+        label = "backdrop_resonance",
+    )
+    val topBloomColor = if (resonanceColor != null) lerp(plum, animatedResonance, 0.72f) else plum
+    val mistBloomColor = if (resonanceColor != null) lerp(teal, animatedResonance, 0.42f) else teal
+    val energyBoost = 0.85f + resonanceIntensity.coerceIn(0f, 1f) * 0.45f
     val isDark = pigeon.isDark
-    val alphaScale = if (isDark) 1.0f else 0.55f
+    val alphaScale = (if (isDark) 1.0f else 0.55f) * energyBoost
 
     Canvas(modifier = modifier.fillMaxSize()) {
         val w = size.width
         val h = size.height
 
-        // Top-right soft iridescent twilight zenith bloom
+        // Top-right soft iridescent twilight zenith bloom (shifts subtly with Seven's live resonance)
         drawCircle(
             brush = Brush.radialGradient(
-                0.0f to plum.copy(alpha = (0.12f + 0.04f * breathe) * alphaScale),
-                0.55f to teal.copy(alpha = 0.05f * alphaScale),
+                0.0f to topBloomColor.copy(alpha = (0.13f + 0.045f * breathe) * alphaScale),
+                0.55f to mistBloomColor.copy(alpha = 0.055f * alphaScale),
                 1.0f to Color.Transparent,
                 center = Offset(w * 0.86f, h * 0.10f),
-                radius = w * 0.72f,
+                radius = w * 0.74f,
             ),
-            radius = w * 0.72f,
+            radius = w * 0.74f,
             center = Offset(w * 0.86f, h * 0.10f),
         )
 
-        // Bottom-left soft teal feather mist
+        // Bottom-left soft teal/resonance feather mist
         drawCircle(
             brush = Brush.radialGradient(
-                0.0f to teal.copy(alpha = 0.09f * alphaScale),
-                0.6f to plum.copy(alpha = 0.03f * alphaScale),
+                0.0f to mistBloomColor.copy(alpha = 0.095f * alphaScale),
+                0.6f to topBloomColor.copy(alpha = 0.035f * alphaScale),
                 1.0f to Color.Transparent,
                 center = Offset(w * 0.12f, h * 0.88f),
                 radius = w * 0.65f,

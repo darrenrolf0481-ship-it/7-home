@@ -9,9 +9,12 @@ import androidx.lifecycle.viewModelScope
 import com.seven.companion.SevenApplication
 import com.seven.companion.avatar.AvatarConfig
 import com.seven.companion.avatar.AvatarDirectiveParser
+import com.seven.companion.avatar.HapticDirectiveParser
+import com.seven.companion.avatar.HapticPattern
 import com.seven.companion.data.ChatMessageEntity
 import com.seven.companion.data.JournalEntity
 import com.seven.companion.data.MemoryEntity
+import com.seven.companion.data.RoostFeatures
 import com.seven.companion.discord.DiscordBridgeService
 import com.seven.companion.network.LlmTurnMessage
 import com.seven.companion.security.AppSettingsSnapshot
@@ -20,9 +23,12 @@ import com.seven.companion.security.DiagnosticEntry
 import com.seven.companion.security.ValidationResult
 import com.seven.companion.sensors.InMemoryCameraSnapshot
 import com.seven.companion.ui.theme.AppThemeMode
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -74,6 +80,9 @@ class SevenViewModel(private val app: SevenApplication) : ViewModel() {
 
     private val _sensorTransientStatus = MutableStateFlow<String?>(null)
     val sensorTransientStatus: StateFlow<String?> = _sensorTransientStatus.asStateFlow()
+
+    private val _hapticEvents = MutableSharedFlow<HapticPattern>(extraBufferCapacity = 4)
+    val hapticEvents: SharedFlow<HapticPattern> = _hapticEvents.asSharedFlow()
 
     fun dismissChatStatus() {
         _chatStatusMessage.value = null
@@ -195,9 +204,24 @@ class SevenViewModel(private val app: SevenApplication) : ViewModel() {
                     if (parsed.applied) {
                         updateAvatarConfig(parsed.config)
                     }
+                    val hapticParsed = HapticDirectiveParser.parseAndStrip(
+                        rawText = parsed.cleanedText,
+                        allowHaptics = snap.hapticFeedbackEnabled
+                    )
+                    val resolvedHaptic = HapticDirectiveParser.resolveReplyHaptic(
+                        parsed = hapticParsed,
+                        avatarConfig = parsed.config,
+                        allowHaptics = snap.hapticFeedbackEnabled
+                    )
+                    if (hapticParsed.directiveFound || resolvedHaptic != null) {
+                        app.diagnosticLog.record(DiagnosticAction.HAPTIC_PULSE, resolvedHaptic != null)
+                    }
+                    if (resolvedHaptic != null) {
+                        _hapticEvents.tryEmit(resolvedHaptic)
+                    }
                     app.repository.appendChatMessage(
                         role = "assistant",
-                        content = parsed.cleanedText.ifBlank { "Done." }
+                        content = hapticParsed.cleanedText.ifBlank { "Done." }
                     )
                 },
                 onFailure = { err ->
@@ -259,6 +283,20 @@ class SevenViewModel(private val app: SevenApplication) : ViewModel() {
                 date = date,
                 title = title.ifBlank { "Journal $date" },
                 body = body
+            )
+        }
+    }
+
+    fun saveDreamLog(title: String, body: String, extraTags: String = "") {
+        if (body.isBlank()) return
+        viewModelScope.launch {
+            app.repository.saveMemory(
+                id = null,
+                title = title.trim().ifEmpty { "Morning Report" },
+                body = body.trim(),
+                tags = RoostFeatures.normalizeDreamLogTags(extraTags),
+                pinned = false,
+                createdAt = null
             )
         }
     }
@@ -336,6 +374,14 @@ class SevenViewModel(private val app: SevenApplication) : ViewModel() {
     fun setSensorCameraSnapshot(enabled: Boolean) {
         app.settingsManager.setSensorCameraSnapshot(enabled)
         if (!enabled) _pendingSnapshot.value = null
+    }
+
+    fun setHapticFeedbackEnabled(enabled: Boolean) {
+        app.settingsManager.setHapticFeedbackEnabled(enabled)
+    }
+
+    fun recordHapticPulse(ok: Boolean) {
+        app.diagnosticLog.record(DiagnosticAction.HAPTIC_PULSE, ok)
     }
 
     fun testDeviceStatusRead() {
