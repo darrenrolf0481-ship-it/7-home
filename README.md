@@ -71,6 +71,19 @@ Excluded by design: Firebase, Google Play Services, Retrofit, Accompanist, HTTP 
 
 ## Recent Changes
 
+### 2026-12-12 — Avatar Polish & Customizer Swatches (`grok-workspace` visual port)
+- **Files changed (cosmetic only):**
+  - `app/src/main/java/com/seven/companion/ui/avatar/ChatAvatarCanvas.kt`
+  - `app/src/main/java/com/seven/companion/ui/avatar/AvatarCustomizerDialog.kt`
+  - `README.md`
+  - Removed uploaded `grok-workspace.zip` web preview archive from repo root.
+- **What changed:**
+  - Added rotating sweep-gradient outer ring, 3 orbiting thinking sparks while synthesizing (`isThinking == true`), inner Star facet, and Hex radial spokes + inner core glow in `ChatAvatarCanvas.kt`.
+  - Upgraded `AvatarCustomizerDialog.kt` with gradient circle palette swatches, a one-tap **Reset** button, and a **Still | Thinking** live preview toggle.
+- **Permissions added/removed:** none.
+- **Dependencies added/removed:** none.
+- **Security, network, storage, or logging changes:** none (strictly cosmetic UI).
+
 ### 2026-12-12 — Cosmetic avatar finish (portrait depth, crest glint, form facets)
 - **Files changed (cosmetic only):**
   - `app/src/main/java/com/seven/companion/ui/avatar/ChatAvatarCanvas.kt`

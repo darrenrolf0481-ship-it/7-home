@@ -278,20 +278,59 @@ fun ChatAvatarCanvas(
             highDetail = highDetail
         )
 
-        // Crisp outer holographic bezel
-        drawCircle(
-            brush = Brush.sweepGradient(
-                colors = listOf(
-                    palette.primary.copy(alpha = 0.85f),
-                    palette.secondary.copy(alpha = 0.5f),
-                    palette.highlight.copy(alpha = 0.8f),
-                    palette.primary.copy(alpha = 0.85f)
+        // Orbiting thinking sparks when synthesizing a reply
+        if (isThinking) {
+            drawThinkingSparks(
+                isPortrait = config.mode == AvatarMode.PORTRAIT,
+                center = center,
+                radius = radius,
+                palette = palette,
+                orbitDeg = orbitDeg,
+                pulsePhase = pulsePhase
+            )
+        }
+
+        // Rotating sweep-gradient holographic bezel
+        rotate(degrees = orbitDeg, pivot = center) {
+            drawCircle(
+                brush = Brush.sweepGradient(
+                    colors = listOf(
+                        palette.primary.copy(alpha = 0.90f),
+                        palette.secondary.copy(alpha = 0.45f),
+                        palette.highlight.copy(alpha = 0.85f),
+                        palette.primary.copy(alpha = 0.90f)
+                    ),
+                    center = center
                 ),
-                center = center
-            ),
-            radius = radius * 1.03f,
-            center = center,
-            style = Stroke(width = if (highDetail) 2.2f else 1.5f)
+                radius = radius * 1.03f,
+                center = center,
+                style = Stroke(width = if (highDetail) 2.4f else 1.5f)
+            )
+        }
+    }
+}
+
+private fun DrawScope.drawThinkingSparks(
+    isPortrait: Boolean,
+    center: Offset,
+    radius: Float,
+    palette: PaletteColors,
+    orbitDeg: Float,
+    pulsePhase: Float
+) {
+    val originY = if (isPortrait) center.y - radius * 0.62f else center.y
+    val spread = if (isPortrait) radius * 0.22f else radius * 0.48f
+    val orbitRad = Math.toRadians(orbitDeg.toDouble()).toFloat()
+    for (i in 0 until 3) {
+        val a = orbitRad * 2.2f + (i * 2f * PI.toFloat()) / 3f
+        val px = center.x + cos(a) * spread
+        val py = originY + sin(a) * if (isPortrait) radius * 0.06f else spread
+        val alpha = (0.45f + 0.40f * kotlin.math.abs(sin(pulsePhase + i))).coerceIn(0.25f, 0.95f)
+        val sparkColor = if (i == 1) palette.highlight else palette.primary
+        drawCircle(
+            color = sparkColor.copy(alpha = alpha),
+            radius = radius * (0.020f + if (i == 1) 0.009f else 0f),
+            center = Offset(px, py)
         )
     }
 }
@@ -1149,6 +1188,8 @@ private fun DrawScope.drawGeometricAvatar(
             )
             if (highDetail) {
                 drawPath(star, color = palette.highlight.copy(alpha = 0.85f), style = Stroke(width = 2f))
+                val innerStar = starPolygonPath(center, r * 0.38f, r * 0.14f, 6, orbitDeg * 0.35f)
+                drawPath(innerStar, color = Color.White.copy(alpha = 0.24f))
             }
         }
         GeometricForm.HEX -> {
@@ -1167,6 +1208,28 @@ private fun DrawScope.drawGeometricAvatar(
                 color = palette.highlight,
                 style = Stroke(width = if (highDetail) 2.5f else 1.5f)
             )
+            if (highDetail) {
+                drawCircle(
+                    color = palette.primary.copy(alpha = 0.20f),
+                    radius = r * 0.18f,
+                    center = center
+                )
+                for (i in 0 until 6) {
+                    val ang = Math.toRadians((orbitDeg * 0.25f + i * 60f).toDouble())
+                    drawLine(
+                        color = palette.highlight.copy(alpha = 0.36f),
+                        start = Offset(
+                            center.x + (cos(ang) * r * 0.54f).toFloat(),
+                            center.y + (sin(ang) * r * 0.54f).toFloat()
+                        ),
+                        end = Offset(
+                            center.x + (cos(ang) * r * 0.94f).toFloat(),
+                            center.y + (sin(ang) * r * 0.94f).toFloat()
+                        ),
+                        strokeWidth = 1.3f
+                    )
+                }
+            }
         }
         GeometricForm.PULSE_RING -> {
             val ringCount = if (highDetail) 4 else 2
