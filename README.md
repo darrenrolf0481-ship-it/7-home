@@ -71,6 +71,20 @@ Excluded by design: Firebase, Google Play Services, Retrofit, Accompanist, HTTP 
 
 ## Recent Changes
 
+### 2026-12-12 — Cosmetic avatar finish (portrait depth, crest glint, form facets)
+- **Files changed (cosmetic only):**
+  - `app/src/main/java/com/seven/companion/ui/avatar/ChatAvatarCanvas.kt`
+  - `app/src/main/java/com/seven/companion/ui/components/PigeonVisuals.kt`
+  - `README.md`
+- **What changed:**
+  - Portrait stage gains a high-detail finish pass only: cheek rim light, nose-bridge highlight, lip volume under the existing mouth line, side hair strands (long wave / high pony), braided-crown beads, and quieter style marks (ethereal veil, cyber brow filament, structured cheek line, flowing sheen).
+  - Crystal form gains an inner facet; the orb gains a specular catchlight.
+  - Rock-dove crest gains an eye catchlight and a second neck-collar speckle so the iridescence reads as feather, not a flat patch.
+  - No new modes, controls, layout sizes, permissions, storage, or network behavior. `ChatAvatarCanvas` signature is unchanged. Low-detail LOD (`minDim < 110`) skips the finish pass.
+- **Permissions added/removed:** none.
+- **Dependencies added/removed:** none.
+- **Security, network, storage, or logging changes:** none.
+
 ### 2026-12-12 — Seven's Roost Interior: Resonance Indicator, Quick-Access Anchors, Dream-Log & Zero-Permission Haptics
 - **Files changed:**
   - `app/src/main/java/com/seven/companion/avatar/HapticDirectiveParser.kt` *(new)*
