@@ -1,0 +1,49 @@
+package com.seven.companion
+
+import android.graphics.Color as AndroidColor
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.seven.companion.ui.SevenViewModel
+import com.seven.companion.ui.navigation.SevenMainScaffold
+import com.seven.companion.ui.theme.SevenTheme
+import com.seven.companion.ui.theme.isDarkThemeResolved
+
+class MainActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
+        val app = application as SevenApplication
+
+        setContent {
+            val vm: SevenViewModel = viewModel(factory = SevenViewModel.Factory(app))
+            val settings by vm.settings.collectAsStateWithLifecycle()
+            val darkTheme = isDarkThemeResolved(settings.themeMode)
+
+            LaunchedEffect(darkTheme) {
+                val barStyle = if (darkTheme) {
+                    SystemBarStyle.dark(AndroidColor.TRANSPARENT)
+                } else {
+                    SystemBarStyle.light(AndroidColor.TRANSPARENT, AndroidColor.TRANSPARENT)
+                }
+                enableEdgeToEdge(
+                    statusBarStyle = barStyle,
+                    navigationBarStyle = barStyle
+                )
+            }
+
+            SevenTheme(
+                themeMode = settings.themeMode,
+                dynamicColor = settings.dynamicColorEnabled
+            ) {
+                SevenMainScaffold(viewModel = vm)
+            }
+        }
+    }
+}

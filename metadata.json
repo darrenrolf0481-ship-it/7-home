@@ -1,0 +1,6 @@
+{
+  "name": "Seven",
+  "description": "Local-first Android companion app with encrypted settings, Room Memory Vault & Journal, SAF JSON/Obsidian backup, Compose Canvas avatar, optional switch-gated sensors/tools, and Discord bridge.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
